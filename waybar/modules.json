@@ -1,0 +1,185 @@
+{
+  "niri/workspaces": {
+    "on-click": "activate"
+  },
+
+  "niri/window": {
+    "format": "{app_id}",
+    "rewrite": {
+      "(.*) - Brave": "$1",
+      "(.*) - Chromium": "$1",
+      "(.*) - Brave Search": "$1",
+      "(.*) - Outlook": "$1",
+      "(.*) Microsoft Teams": "$1"
+    },
+    "separate-outputs": true
+  },
+
+ "clock": {
+    "format": "{:%a %d %b %H:%M}",
+    "tooltip-format": "<tt>{calendar}</tt>",
+    "calendar": {
+      "mode": "year",
+      "mode-mon-col": 3,
+      "format": {
+        "months":   "<span color='#cba6f7'><b>{}</b></span>",   // Mauve (Roxo principal)
+        "days":     "<span color='#cdd6f4'><b>{}</b></span>",   // Text (Branco/Cinza claro)
+        "weekdays": "<span color='#89b4fa'><b>{}</b></span>",   // Blue
+        "today":    "<span color='#f38ba8'><b>{}</b></span>" // Red (Destaque máximo)
+}
+    },
+    "actions": {
+      "on-click": "shift_reset",
+      "on-scroll-up": "shift_up",
+      "on-scroll-down": "shift_down"
+    }
+  },
+
+  "custom/weather": {
+    "format": {},
+    "exec": "/usr/bin/python3 /home/ilumino/.config/waybar/scripts/weather.py",
+    "restart-interval": 300,
+    "return-type": "json",
+    "on-click": "xdg-open https://weather.com/en-IN/weather/today/l/25e6993128c58c2d705c98079a95552ca1e6f401c832fc7c4f0b37d9f3631843"
+  },
+
+  "group/group-sound": {
+    "orientation": "inherit",
+    "modules": [
+        "pulseaudio",
+        "pulseaudio#mic"
+    ]
+},
+  "pulseaudio": {
+    "format": "{icon} {volume}% ",
+    "format-bluetooth": "{volume}% {icon}",
+    "format-bluetooth-muted": "󰸈 {icon}",
+    "format-muted": "󰸈 {volume}%",
+    "format-source": "{volume}% ",
+    "format-source-muted": "",
+    "format-icons": {
+      "headphone": "󰋋",
+      "hands-free": "󰋌",
+      "headset": "󰋎",
+      "phone": "",
+      "portable": "",
+      "car": "",
+      "default": ["", "", ""]
+      },
+    "on-click": "pactl set-sink-mute @DEFAULT_SINK@ toggle",
+    "on-click-right": "control"
+  },
+
+"pulseaudio#mic": {
+    "format": " {format_source}",
+    "format-source": " {volume}%",
+    "format-source-muted": " Muted",
+    "on-scroll-up": "pactl set-source-volume @DEFAULT_SOURCE@ +1%",
+    "on-scroll-down": "pactl set-source-volume @DEFAULT_SOURCE@ -1%",
+    "on-click": "pactl set-source-mute @DEFAULT_SOURCE@ toggle",
+    "on-click-right": "control"
+},
+
+  "custom/privacydots": {
+        "exec": "~/.config/waybar/scripts/privacy_dots.sh",
+        "return-type": "json",
+        "interval": 3,
+        "format": "{text}",
+        "tooltip": true,
+        "escape": false,
+        "markup": "pango"
+    },
+    "cpu": {
+        "format":"{icon} {usage}%",
+        "interval": 2,
+        "format-icons": [""],
+        "on-click": "kitty -e btop &",
+        "tooltip": true
+    },
+    "memory": {
+        "format":"{icon} {percentage}%",
+        "interval": 2,
+        "format-icons": ["󰾆", "󰾅", "󰓅"],
+        "on-click": "kitty -e btop &",
+        "tooltip": true
+    },
+    "custom/gpu-usage": {
+        "format": "󰢮 {}",
+        "exec": "gpu-usage-waybar",
+        "return-type": "json",
+        "format-icons": "󰢮",
+        "on-click": "kitty -e nvtop",
+        "tooltip": true
+},
+
+    "group/group-power": {
+    "orientation": "inherit",
+    "drawer": {
+        "transition-duration": 500,
+        "children-class": "not-power",
+        "transition-left-to-right": false
+    },
+    "modules": [
+        "custom/power",
+        "custom/lock",
+        "custom/reboot"
+    ]
+},
+
+"custom/power": {
+    "format": "",
+    "tooltip": false,
+    "on-click-right": "shutdown now"
+},
+"custom/lock": {
+    "format": "󰍁",
+    "tooltip": false,
+    "on-click": "swaylock"
+},
+"custom/reboot": {
+    "format": "󰜉",
+    "tooltip": false,
+    "on-click": "reboot"
+},
+
+
+"custom/cava": {
+    "format": "{}",
+    "exec": "~/.config/waybar/scripts/cava.sh",
+    "tooltip": false
+},
+
+"custom/spotify": {
+    "format": "{}",
+    "exec": "/usr/bin/python3 ~/.config/waybar/scripts/mediaplayer.py --player spotify",
+    "return-type": "json",
+    "on-click": "playerctl -p spotify play-pause",
+    "on-scroll-up": "playerctl -p spotify next",
+    "on-scroll-down": "playerctl -p spotify previous",
+    "on-click-right": "spotify"
+},
+
+
+"group/group-tray": {
+    "orientation": "inherit",
+    "drawer": {
+        "click-to-reveal":true,
+        "transition-duration": 500,
+        "children-class": "not-power",
+        "transition-left-to-right": true
+    },
+    "modules": [
+        "custom/arrowTray",
+        "tray"
+    ]
+},
+
+"custom/arrowTray": {
+    "format": "",
+    "tooltip": false
+  },
+"tray": {
+    "icon-size": 21,
+    "spacing": 10
+  }
+}

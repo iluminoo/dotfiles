@@ -1,0 +1,223 @@
+@import "mocha.css";
+
+/*----------------*/
+/*-----GLOBAL-----*/
+/*----------------*/
+
+
+* {
+    font-family: "Fira Sans Semibold", "Font Awesome 6 Free", "Symbols Nerd Font", FontAwesome, Roboto, Helvetica, Arial, monospace, sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+}
+
+window#waybar {
+  background-color: shade(@base, 0.9);
+  border: 2px solid alpha(@crust, 0.3);
+}
+
+/*--------------------*/
+/*-----WORKSPACES-----*/
+/*--------------------*/
+
+
+#workspaces {
+    margin-left: 4px;
+}
+
+#workspaces button {
+    color: #928374;
+    margin: 0px;
+    padding: 0px;
+    transition: all 0.3s ease;
+}
+
+#workspaces button.active {
+    color: #fbf1c7;
+    transition: all 0.3s ease;
+}
+
+#workspaces button:hover {
+    background: none;
+    color: #fbf1c7;
+    box-shadow: none;
+    text-shadow: none;
+    transition: none;
+    border-color: transparent;
+    transition: all 0.3s ease;
+}
+
+/*--------------------*/
+/*------TOOLTIP-------*/
+/*--------------------*/
+
+#tooltip {
+    background-color: #282828;
+    border-radius: 24px;
+}
+
+#tooltip label {
+  color: #ebdbb2;
+}
+
+/*--------------------*/
+/*-----PRIVACYDOTS----*/
+/*--------------------*/
+
+#custom-privacydots {
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+
+/*--------------------*/
+/*----HARDWARE USE----*/
+/*--------------------*/
+
+#cpu {
+    color: @text;
+}
+
+#memory {
+    color: @text;
+}
+
+#custom-gpu-usage {
+    color: @text;
+}
+
+#custom-gpu-usage:hover {
+    color: #a89984;
+
+    transition: all 0.3s ease;
+}
+
+#memory:hover {
+    color: #a89984;
+    transition: all 0.3s ease;
+}
+
+#cpu:hover {
+    color: #a89984;
+    transition: all 0.3s ease;
+}
+
+/*---------------*/
+/*-----CLOCK-----*/
+/*---------------*/
+
+#clock {
+    color: #e5e9f0;
+    margin-right: 2px;
+    transition: all 0.3s ease;
+}
+
+#clock:hover {
+  color: #a89984;
+  transition: all 0.3s ease;
+}
+
+/*---------------*/
+/*----WEATHER----*/
+/*---------------*/
+
+#custom-weather {
+  color: #83a598;
+
+  transition: all 0.3s ease;
+}
+
+#custom-weather:hover {
+  color: #458588;
+
+  transition: all 0.3s ease;
+}
+
+/*---------------*/
+/*-----POWER-----*/
+/*---------------*/
+#custom-power,
+#custom-reboot,
+#custom-lock {
+  padding-right: 12px;
+  color: #fb4934;
+  transition: all 0.3s ease;
+  margin-right: 2px;
+}
+
+#custom-power:hover,
+#custom-lock:hover,
+#custom-reboot:hover {
+  color: #cc241d;
+  transition: all 0.3s ease;
+}
+
+/*---------------*/
+/*------CAVA-----*/
+/*---------------*/
+
+#custom-cava {
+    font-size: 12px;
+    color: #ffffff;
+}
+
+/*---------------*/
+/*------TRAY-----*/
+/*---------------*/
+
+#custom-arrowTray {
+    color: #e5e9f0;
+    transition: all 0.3s ease;
+    margin-right: 2px;
+}
+
+#custom-arrowTray:hover {
+  color: #a89984;
+  transition: all 0.3s ease;
+}
+
+#tray {
+    margin-right: 4px;
+    margin-left: 10px;
+    color: #ebdbb2;
+}
+
+/*-----------------*/
+/*------MUSIC------*/
+/*-----------------*/
+
+#custom-spotify {
+  color: #b8bb26;
+  margin-right: 4px;
+  transition: all 0.3s ease;
+}
+
+#custom-spotify:hover {
+  color: #6c981a;
+  transition: all 0.3s ease;
+}
+
+/*-----------------*/
+/*------AUDIO------*/
+/*-----------------*/
+
+#pulseaudio {
+    color: #e5e9f0;
+    transition: all 0.3s ease;
+    margin-left: 3px;
+}
+
+#pulseaudio#mic {
+    color: #e5e9f0;
+    transition: all 0.3s ease;
+    margin-right: 3px;
+}
+
+#pulseaudio#mic:hover {
+    color: #a89984;
+    transition: all 0.3s ease;
+}
+
+#pulseaudio:hover {
+    color: #a89984;
+    transition: all 0.3s ease;
+}

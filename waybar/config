@@ -1,0 +1,31 @@
+{
+    "layer": "top",
+    "height": 30,
+    "reload_style_on_change": true,
+    "spacing": 12,
+
+    "include": [
+        "~/.config/waybar/modules.json"
+    ],
+
+    "modules-left": [
+        "niri/workspaces",
+        "group/group-tray",
+        "custom/spotify",
+        "memory",
+        "cpu",
+        "custom/gpu-usage"
+    ],
+
+    "modules-center": [
+        "clock",
+        "custom/weather",
+    ],
+
+    "modules-right": [
+        "custom/cava",
+        "custom/privacydots",
+        "group/group-sound",
+        "group/group-power"
+    ]
+}
