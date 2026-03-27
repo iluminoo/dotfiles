@@ -22,9 +22,6 @@ source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.pl
 # Fzf
 source <(fzf --zsh)
 
-# Starship Prompt
-eval "$(starship init zsh)"
-
 # Created by `pipx` on 2026-01-16 13:02:27
 export PATH="$PATH:/home/ilumino/.local/bin"
 

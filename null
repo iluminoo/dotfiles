@@ -1,0 +1,32 @@
+[2026-03-26 00:20:32.742] [info] Using configuration file /home/ilumino/.config/waybar/config
+[2026-03-26 00:20:32.742] [info] Including resource file: ~/.config/waybar/modules.json
+[2026-03-26 00:20:32.743] [info] Discovered appearance 'dark'
+[2026-03-26 00:20:32.757] [info] Using CSS file /home/ilumino/.config/waybar/style.css
+[2026-03-26 00:20:32.760] [info] Niri IPC starting
+sh: line 1: gpu-usage-waybar: command not found
+[2026-03-26 00:20:32.766] [error] gpu-usage stopped unexpectedly, is it endless?
+/home/ilumino/.config/waybar/scripts/cava.sh: line 28: cava: command not found
+sh: line 1: gpu-usage-waybar: command not found
+[2026-03-26 00:20:32.786] [error] gpu-usage stopped unexpectedly, is it endless?
+/home/ilumino/.config/waybar/scripts/cava.sh: line 28: cava: command not found
+Traceback (most recent call last):
+  File "/home/ilumino/.config/waybar/scripts/weather.py", line 5, in <module>
+    from pyquery import PyQuery  # install using `pip install pyquery`
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'pyquery'
+[2026-03-26 00:20:32.810] [error] weather stopped unexpectedly, is it endless?
+Traceback (most recent call last):
+  File "/home/ilumino/.config/waybar/scripts/weather.py", line 5, in <module>
+    from pyquery import PyQuery  # install using `pip install pyquery`
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'pyquery'
+[2026-03-26 00:20:32.826] [error] weather stopped unexpectedly, is it endless?
+[2026-03-26 00:20:33.003] [info] Bar configured (width: 1920, height: 30) for output: HDMI-A-1
+[2026-03-26 00:20:33.003] [error] Item '': No icon name or pixmap given.
+[2026-03-26 00:20:33.031] [info] Bar configured (width: 1920, height: 30) for output: DP-1
+No players found
+
+(spotify:3800): libayatana-appindicator-WARNING **: 00:20:49.619: libayatana-appindicator is deprecated. Please use libayatana-appindicator-glib in newly written code.
+[2026-03-26 00:20:55.756] [info] Quitting.
+
+** (waybar:4043): CRITICAL **: 00:20:55.775: static void Glib::DispatchNotifier::unreference_instance(Glib::DispatchNotifier*, const Glib::Dispatcher*): assertion 'instance == notifier' failed

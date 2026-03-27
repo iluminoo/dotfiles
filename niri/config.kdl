@@ -178,19 +178,20 @@ binds {
 // ────────────── Startup Applications ──────────────
 // https://github.com/YaLTeR/niri/wiki/Configuration:-Miscellaneous#spawn-sh-at-startup
 
-    spawn-sh-at-startup "/usr/lib/polkit-kde-authentication-agent-1 &"            // Polkit seila que porra é essa
-    spawn-sh-at-startup "awww-daemon"                                             // Programa do wallpaper
-    spawn-sh-at-startup "sleep 2 && awww img /home/ilumino/.wallpapers/wllp4.png" // Setar wallpaper
-    spawn-sh-at-startup "waybar"                                                  // Abrir waybar (barra do teto)
-    spawn-sh-at-startup "vicinae server"                                          // Abrir launcher (Vicinae)
-    spawn-sh-at-startup "zen-browser"                                             // Abrir navegador (Zen-Browser)
-    spawn-sh-at-startup "dunst"                                                   // Abrir app de notificação (Dunst)
-    spawn-sh-at-startup "vesktop"                                                 // Abrir Discord (Vesktop)
-    spawn-sh-at-startup "qbittorrent"                                             // Abrir qBittorrent (seedar)
-    spawn-sh-at-startup "gammastep -O 3700"                                   // Temperatura da tela (blue light)
+    spawn-sh-at-startup "/usr/lib/polkit-kde-authentication-agent-1 &"                // Polkit seila que porra é essa
+    spawn-sh-at-startup "awww-daemon"                                                 // Programa do wallpaper
+    spawn-sh-at-startup "sleep 2 && awww img /home/ilumino/.wallpapers/wllp4.png"     // Setar wallpaper
+    spawn-sh-at-startup "waybar"                                                      // Abrir waybar (barra do teto)
+    spawn-sh-at-startup "vicinae server"                                              // Abrir launcher (Vicinae)
+    spawn-sh-at-startup "zen-browser"                                                 // Abrir navegador (Zen-Browser)
+    spawn-sh-at-startup "dunst"                                                       // Abrir app de notificação (Dunst)
+    spawn-sh-at-startup "vesktop"                                                     // Abrir Discord (Vesktop)
+    spawn-sh-at-startup "qbittorrent"                                                 // Abrir qBittorrent (seedar)
+    spawn-sh-at-startup "gammastep -O 3700"                                           // Temperatura da tela (blue light)
+    spawn-sh-at-startup "steam"                                                       // Steam
 
-    prefer-no-csd // Disable program decorations
-    screenshot-path "~/Imagens/Prints/Print do dia %d do %m de %Y, as %H:%M:%S.png" // Screenshot save path
+    prefer-no-csd                                                                     // Disable program decorations
+    screenshot-path "~/Imagens/Prints/Print do dia %d do %m de %Y, as %H:%M:%S.png"   // Screenshot save path
 
 // ────────────── Layout Settings ──────────────
 // https://github.com/YaLTeR/niri/wiki/Configuration:-Layout

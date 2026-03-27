@@ -618,5 +618,8 @@
         "url": "https://api.vencord.dev/",
         "settingsSync": false,
         "settingsSyncVersion": 1774467342454
-    }
+    },
+    "discordBranch": "stable",
+    "minimizeToTray": true,
+    "arRPC": true
 }

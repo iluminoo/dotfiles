@@ -27,9 +27,9 @@ ln -sfn ~/dotfiles/waybar ~/.config/waybar
 ln -sfn ~/dotfiles/niri ~/.config/niri
 ln -sfn ~/dotfiles/fastfetch ~/.config/fastfetch
 ln -sfn ~/dotfiles/vesktop ~/.config/vesktop
-ln -sfn ~/dotfiles/swww ~/.config/swww
+ln -sfn ~/dotfiles/awww ~/.config/awww
 ln -sfn ~/dotfiles/millennium ~/.config/millennium
-ln -sfn ~/dotfiles/wallpaper ~/.wallpaper
+ln -sfn ~/dotfiles/wallpapers/ ~/.wallpapers/
 ln -sfn ~/dotfiles/fonts ~/.local/share/fonts
 
 # Linking individual Home files

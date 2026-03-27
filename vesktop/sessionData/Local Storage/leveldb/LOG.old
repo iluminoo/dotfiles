@@ -1,0 +1,14 @@
+2026/03/27-12:19:45.048 7ed Reusing MANIFEST /home/ilumino/.config/vesktop/sessionData/Local Storage/leveldb/MANIFEST-000001
+2026/03/27-12:19:45.055 7ed Recovering log #85
+2026/03/27-12:19:45.059 7ed Level-0 table #88: started
+2026/03/27-12:19:45.080 7ed Level-0 table #88: 53178 bytes OK
+2026/03/27-12:19:45.089 7ed Delete type=0 #85
+2026/03/27-12:19:45.089 7ed Compacting 4@0 + 1@1 files
+2026/03/27-12:19:45.119 7ed Generated table #90@0: 49 keys, 235729 bytes
+2026/03/27-12:19:45.119 7ed Compacted 4@0 + 1@1 files => 235729 bytes
+2026/03/27-12:19:45.178 7ed compacted to: files[ 0 1 1 0 0 0 0 ]
+2026/03/27-12:19:45.179 7ed Delete type=2 #79
+2026/03/27-12:19:45.179 7ed Delete type=2 #81
+2026/03/27-12:19:45.179 7ed Delete type=2 #83
+2026/03/27-12:19:45.179 7ed Delete type=2 #86
+2026/03/27-12:19:45.179 7ed Delete type=2 #88
