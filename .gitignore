@@ -1,0 +1,10 @@
+*.cache
+*.log
+*.tmp
+*.temp
+.cache/
+__pycache__/
+.pytest_cache/
+.eslintcache
+.stylelintcache
+.sass-cache/
