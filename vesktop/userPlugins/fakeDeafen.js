@@ -1,5 +1,5 @@
 (() => {
-    const { Api, Util, Webpack, Plugins, Settings, Components } = Vencord;
+    const { Api, Util, Webpack, Plugins, Settings } = Vencord;
     const { PluginManager } = Api;
     const { definePluginSettings } = Api.Settings;
     const { Logger } = Util;
@@ -109,7 +109,7 @@
 
     function notify(text) {
         try {
-            Components.showToast({ text, variant: "success" });
+            Webpack.Common.showToast({ text, variant: "success" });
         } catch {
             logger.info(text);
         }
