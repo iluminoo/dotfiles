@@ -7,7 +7,10 @@ return {
         enabled = true,
         port = 34872,
       },
-      server = {
+    },
+    config = function(_, opts)
+      require("luau-lsp").setup(opts)
+      vim.lsp.config("luau-lsp", {
         settings = {
           ["luau-lsp"] = {
             completion = {
@@ -17,8 +20,8 @@ return {
             },
           },
         },
-      },
-    },
+      })
+    end,
     dependencies = {
       "neovim/nvim-lspconfig",
     },

@@ -4,12 +4,14 @@ return {
     name = "catppuccin",
     priority = 1000,
     lazy = true,
+    opts = {
+      flavour = "mocha",
+    },
   },
   {
     "LazyVim/LazyVim",
     opts = {
       colorscheme = "catppuccin",
-      style = "mocha",
     },
   },
 }
