@@ -1,5 +1,5 @@
 (() => {
-    const { Api, Util, Webpack, Plugins, Settings } = Vencord;
+    const { Api, Util, Webpack, Plugins, Settings, Components } = Vencord;
     const { PluginManager } = Api;
     const { definePluginSettings } = Api.Settings;
     const { Logger } = Util;
@@ -26,6 +26,29 @@
 
     let originalSend = null;
     let wrappedSocket = null;
+    let patchedStore = null;
+    let originalIsMute = null;
+    let originalIsDeaf = null;
+
+    function patchMediaEngineStore() {
+        if (patchedStore) return;
+        try {
+            const store = Webpack.findByProps("isMute", "isDeaf");
+            if (!store || store.__fakeDeafen) return;
+            originalIsMute = store.isMute;
+            originalIsDeaf = store.isDeaf;
+            store.isMute = function () {
+                return settings.store.fakeMute || originalIsMute.call(this);
+            };
+            store.isDeaf = function () {
+                return settings.store.fakeDeaf || originalIsDeaf.call(this);
+            };
+            store.__fakeDeafen = true;
+            patchedStore = store;
+        } catch (error) {
+            logger.error("Failed to patch MediaEngineStore", error);
+        }
+    }
 
     function getSocket() {
         try {
@@ -84,18 +107,30 @@
         });
     }
 
+    function notify(text) {
+        try {
+            Components.showToast({ text, variant: "success" });
+        } catch {
+            logger.info(text);
+        }
+    }
+
     function toggleFakeMute() {
         installInterceptor();
+        patchMediaEngineStore();
         settings.store.fakeMute = !settings.store.fakeMute;
         logger.info(`Fake mute: ${settings.store.fakeMute}`);
         refreshVoiceState();
+        notify(`Mic ${settings.store.fakeMute ? "mutado" : "ativado"} (visual)`);
     }
 
     function toggleFakeDeaf() {
         installInterceptor();
+        patchMediaEngineStore();
         settings.store.fakeDeaf = !settings.store.fakeDeaf;
         logger.info(`Fake deaf: ${settings.store.fakeDeaf}`);
         refreshVoiceState();
+        notify(`Fone ${settings.store.fakeDeaf ? "ensurdecido" : "ativado"} (visual)`);
     }
 
     const plugin = {
@@ -110,6 +145,7 @@
         },
         start() {
             installInterceptor();
+            patchMediaEngineStore();
             logger.info("Plugin started");
         },
         stop() {
