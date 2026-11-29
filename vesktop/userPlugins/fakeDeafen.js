@@ -214,6 +214,48 @@
 
     Plugins.plugins[plugin.name] = plugin;
 
+    function setFake(key, value) {
+        settings.store[key] = value;
+        const plain = Settings.plugins[plugin.name];
+        if (plain && plain[key] !== value) plain[key] = value;
+        renderIndicator();
+    }
+
+    function toggleFakeMuteSafe() {
+        try {
+            const next = !settings.store.fakeMute;
+            setFake("fakeMute", next);
+            installInterceptor();
+            patchMediaEngineStore();
+            refreshVoiceState();
+            emitStoreChange();
+            notify(`Mic ${next ? "mutado" : "ativado"} (visual)`);
+        } catch (error) {
+            logger.error("toggleFakeMute falhou", error);
+        }
+    }
+
+    function toggleFakeDeafSafe() {
+        try {
+            const next = !settings.store.fakeDeaf;
+            setFake("fakeDeaf", next);
+            installInterceptor();
+            patchMediaEngineStore();
+            refreshVoiceState();
+            emitStoreChange();
+            notify(`Fone ${next ? "ensurdecido" : "ativado"} (visual)`);
+        } catch (error) {
+            logger.error("toggleFakeDeaf falhou", error);
+        }
+    }
+
+    plugin.toolboxActions["FakeDeafen: Toggle mute"] = toggleFakeMuteSafe;
+    plugin.toolboxActions["FakeDeafen: Toggle deaf"] = toggleFakeDeafSafe;
+
+    // Indicador independente do clique: aparece no load e acompanha o estado sozinho.
+    renderIndicator();
+    setInterval(renderIndicator, 500);
+
     Webpack.onceReady().then(() => {
         if (PluginManager.isPluginEnabled(plugin.name) && !plugin.started) {
             PluginManager.startPlugin(plugin);
