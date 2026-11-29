@@ -21,6 +21,11 @@
             type: 3,
             description: "Aparecer como ensurdecido para os outros (continua ouvindo)",
             default: false
+        },
+        showIndicator: {
+            type: 3,
+            description: "Mostrar o indicador flutuante do estado",
+            default: true
         }
     });
 
@@ -130,37 +135,84 @@
     }
 
     let indicator = null;
+    let expanded = false;
+
+    function indicatorIcon() {
+        if (settings.store.fakeDeaf) return "🎧";
+        if (settings.store.fakeMute) return "🎤";
+        return "✅";
+    }
+
+    function indicatorLabel() {
+        if (settings.store.fakeDeaf) return "DEAF (visual)";
+        if (settings.store.fakeMute) return "MUTADO (visual)";
+        return "MIC LIVRE (visual)";
+    }
 
     function renderIndicator() {
         try {
+            if (!settings.store.showIndicator) {
+                if (indicator) {
+                    indicator.remove();
+                    indicator = null;
+                }
+                return;
+            }
+
             if (!indicator || !indicator.isConnected) {
-                indicator = document.createElement("div");
+                indicator = document.createElement("button");
                 indicator.id = "vc-fakedeafen-indicator";
                 Object.assign(indicator.style, {
                     position: "fixed",
-                    top: "8px",
-                    right: "8px",
+                    bottom: "72px",
+                    right: "12px",
                     zIndex: "2147483647",
-                    padding: "8px 12px",
-                    borderRadius: "8px",
-                    font: "600 13px sans-serif",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    minWidth: expanded ? "auto" : "28px",
+                    height: "28px",
+                    justifyContent: "center",
+                    padding: expanded ? "0 10px" : "0",
+                    border: "none",
+                    borderRadius: "14px",
+                    font: "600 12px sans-serif",
                     color: "#fff",
+                    opacity: "0.9",
                     boxShadow: "0 4px 12px rgba(0,0,0,.5)",
-                    pointerEvents: "none"
+                    cursor: "pointer"
+                });
+                indicator.addEventListener("click", event => {
+                    event.stopPropagation();
+                    expanded = !expanded;
+                    indicator.style.minWidth = expanded ? "auto" : "28px";
+                    indicator.style.padding = expanded ? "0 10px" : "0";
+                    renderIndicator();
+                });
+                indicator.addEventListener("contextmenu", event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    settings.store.showIndicator = false;
+                    renderIndicator();
                 });
                 document.body.appendChild(indicator);
             }
-            const muted = !!settings.store.fakeMute;
+
             const deaf = !!settings.store.fakeDeaf;
-            indicator.textContent = deaf
-                ? "FakeDeafen: 🎧 DEAF (visual)"
-                : muted
-                    ? "FakeDeafen: 🎤 MUTADO (visual)"
-                    : "FakeDeafen: ✅ MIC LIVRE (visual)";
-            indicator.style.background = deaf ? "#d83c3e" : muted ? "#faa61a" : "#3ba55c";
+            indicator.textContent = expanded
+                ? `${indicatorIcon()} FakeDeafen: ${indicatorLabel()}`
+                : indicatorIcon();
+            indicator.title = `FakeDeafen: ${indicatorLabel()} — clique para expandir, botão direito para esconder`;
+            indicator.style.background = deaf ? "#d83c3e" : settings.store.fakeMute ? "#faa61a" : "#3ba55c";
         } catch (error) {
             logger.warn("Falha ao renderizar indicador", error);
         }
+    }
+
+    function toggleIndicator() {
+        settings.store.showIndicator = !settings.store.showIndicator;
+        renderIndicator();
+        notify(`Indicador ${settings.store.showIndicator ? "visível" : "escondido"}`);
     }
 
     function toggleFakeMute() {
@@ -193,7 +245,8 @@
         toolboxActions: {
             "FakeDeafen: Toggle mute": toggleFakeMute,
             "FakeDeafen: Toggle deaf": toggleFakeDeaf,
-            "FakeDeafen: Re-broadcast": refreshVoiceState
+            "FakeDeafen: Re-broadcast": refreshVoiceState,
+            "FakeDeafen: Mostrar/esconder indicador": toggleIndicator
         },
         start() {
             installInterceptor();
@@ -210,6 +263,7 @@
     if (typeof pluginSettings.enabled !== "boolean") pluginSettings.enabled = true;
     if (typeof pluginSettings.fakeMute !== "boolean") pluginSettings.fakeMute = false;
     if (typeof pluginSettings.fakeDeaf !== "boolean") pluginSettings.fakeDeaf = false;
+    if (typeof pluginSettings.showIndicator !== "boolean") pluginSettings.showIndicator = true;
     settings.pluginName = plugin.name;
 
     Plugins.plugins[plugin.name] = plugin;
