@@ -129,6 +129,40 @@
         }
     }
 
+    let indicator = null;
+
+    function renderIndicator() {
+        try {
+            if (!indicator || !indicator.isConnected) {
+                indicator = document.createElement("div");
+                indicator.id = "vc-fakedeafen-indicator";
+                Object.assign(indicator.style, {
+                    position: "fixed",
+                    top: "8px",
+                    right: "8px",
+                    zIndex: "2147483647",
+                    padding: "8px 12px",
+                    borderRadius: "8px",
+                    font: "600 13px sans-serif",
+                    color: "#fff",
+                    boxShadow: "0 4px 12px rgba(0,0,0,.5)",
+                    pointerEvents: "none"
+                });
+                document.body.appendChild(indicator);
+            }
+            const muted = !!settings.store.fakeMute;
+            const deaf = !!settings.store.fakeDeaf;
+            indicator.textContent = deaf
+                ? "FakeDeafen: 🎧 DEAF (visual)"
+                : muted
+                    ? "FakeDeafen: 🎤 MUTADO (visual)"
+                    : "FakeDeafen: ✅ MIC LIVRE (visual)";
+            indicator.style.background = deaf ? "#d83c3e" : muted ? "#faa61a" : "#3ba55c";
+        } catch (error) {
+            logger.warn("Falha ao renderizar indicador", error);
+        }
+    }
+
     function toggleFakeMute() {
         installInterceptor();
         patchMediaEngineStore();
@@ -136,6 +170,7 @@
         logger.info(`Fake mute: ${settings.store.fakeMute}`);
         refreshVoiceState();
         emitStoreChange();
+        renderIndicator();
         notify(`Mic ${settings.store.fakeMute ? "mutado" : "ativado"} (visual)`);
     }
 
@@ -146,6 +181,7 @@
         logger.info(`Fake deaf: ${settings.store.fakeDeaf}`);
         refreshVoiceState();
         emitStoreChange();
+        renderIndicator();
         notify(`Fone ${settings.store.fakeDeaf ? "ensurdecido" : "ativado"} (visual)`);
     }
 
@@ -184,5 +220,6 @@
         }
         patchMediaEngineStore();
         emitStoreChange();
+        renderIndicator();
     }).catch(error => logger.error("Failed to start after webpack ready", error));
 })();
