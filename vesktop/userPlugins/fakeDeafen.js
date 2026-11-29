@@ -109,9 +109,23 @@
 
     function notify(text) {
         try {
+            Api.Notices.showNotice(text, "OK", () => {});
+            return;
+        } catch (error) {
+            logger.warn("Notice falhou, tentando toast", error);
+        }
+        try {
             Webpack.Common.showToast({ text, variant: "success" });
         } catch {
             logger.info(text);
+        }
+    }
+
+    function emitStoreChange() {
+        try {
+            patchedStore?.emitChange?.();
+        } catch (error) {
+            logger.warn("Falha ao emitir mudança no store", error);
         }
     }
 
@@ -121,6 +135,7 @@
         settings.store.fakeMute = !settings.store.fakeMute;
         logger.info(`Fake mute: ${settings.store.fakeMute}`);
         refreshVoiceState();
+        emitStoreChange();
         notify(`Mic ${settings.store.fakeMute ? "mutado" : "ativado"} (visual)`);
     }
 
@@ -130,6 +145,7 @@
         settings.store.fakeDeaf = !settings.store.fakeDeaf;
         logger.info(`Fake deaf: ${settings.store.fakeDeaf}`);
         refreshVoiceState();
+        emitStoreChange();
         notify(`Fone ${settings.store.fakeDeaf ? "ensurdecido" : "ativado"} (visual)`);
     }
 
@@ -166,5 +182,7 @@
         if (PluginManager.isPluginEnabled(plugin.name) && !plugin.started) {
             PluginManager.startPlugin(plugin);
         }
+        patchMediaEngineStore();
+        emitStoreChange();
     }).catch(error => logger.error("Failed to start after webpack ready", error));
 })();
