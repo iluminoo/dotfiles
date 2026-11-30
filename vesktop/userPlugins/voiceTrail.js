@@ -188,13 +188,15 @@
         try {
             const myId = UserStore.getCurrentUser()?.id;
             const isMe = state.userId === myId;
-            if (isMe && !settings.store.includeSelf) return;
 
             const sessionId = AuthenticationStore?.getSessionId?.();
             if (isMe && sessionId && state.sessionId && state.sessionId !== sessionId) return;
 
+            // Always track the local channel so toggling self-notifications on
+            // later cannot misclassify the first event as a join.
             const change = getChange(state, isMe);
             if (!change) return;
+            if (isMe && !settings.store.includeSelf) return;
 
             if (settings.store.onlyMyCall && !isMe) {
                 const myVoiceId = SelectedChannelStore?.getVoiceChannelId?.();
