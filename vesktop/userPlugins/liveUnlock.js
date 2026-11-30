@@ -74,12 +74,11 @@
         description: "Libera Go Live/câmera e mantém a stream fora da região Brazil.",
         tags: ["Voice", "Utility"],
         pickStreamRegion,
-        toolboxActions() {
-            return {
-                "LiveUnlock: status": diagnose,
-                "LiveUnlock: trocar região de stream": cycleRegion,
-                [`LiveUnlock: bloquear Brazil — ${cfg.blockBrazil ? "ON" : "OFF"}`]: toggleBlockBrazil
-            };
+        toolboxActions: {
+            "LiveUnlock: status": diagnose,
+            "LiveUnlock: trocar região de stream": cycleRegion,
+            "LiveUnlock: bloquear Brazil (toggle)": toggleBlockBrazil,
+            "LiveUnlock: dica erro 2012": () => notify("2012 = timeout de vídeo de quem assiste. Peça 720p/30fps, pare e reopen a stream; aqui dá Ctrl+R antes.")
         }
     };
 
