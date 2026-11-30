@@ -38,8 +38,8 @@
     const settings = definePluginSettings({
         onlyMyCall: {
             type: 3,
-            description: "Só avisar sobre a call em que você está (desligado = monitora todas as calls)",
-            default: false
+            description: "Só avisar sobre a sua call (desligado = monitora todas as calls)",
+            default: true
         },
         notifyLeave: {
             type: 3,
@@ -450,6 +450,11 @@
     const cfg = (Settings.plugins[NAME] ??= {});
     for (const [key, def] of Object.entries(settings.def)) {
         if (cfg[key] === undefined && "default" in def) cfg[key] = def.default;
+    }
+    // Older installs saved onlyMyCall=false from the fallback debugging pass.
+    if (cfg.scopedToMyCall !== true) {
+        cfg.onlyMyCall = true;
+        cfg.scopedToMyCall = true;
     }
 
     Webpack.onceReady.then(() => {
