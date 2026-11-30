@@ -87,12 +87,18 @@
     let lastEvent = "none";
     let lastResolved = "none";
 
-    function myVoiceChannelId() {
+    // Own-call detection must be explicit: callers need to know whether the id
+    // is real or unknown, otherwise a null id silently disables filtering.
+    function resolveMyCall() {
         syncCommon();
         const me = UserStore?.getCurrentUser?.();
-        const fromVoiceStore = me?.id && VoiceStateStore?.getVoiceStateForUser?.(me.id)?.channelId;
+        const fromVoiceStore = me?.id ? VoiceStateStore?.getVoiceStateForUser?.(me.id)?.channelId : null;
+        if (fromVoiceStore) return { id: fromVoiceStore, source: "voiceStore" };
         const fromSelected = SelectedChannelStore?.getVoiceChannelId?.();
-        return fromVoiceStore || fromSelected || null;
+        if (fromSelected) return { id: fromSelected, source: "selectedStore" };
+        // Tracked by getChange() for the local user, survives store gaps.
+        if (myLastChannelId) return { id: myLastChannelId, source: "tracked" };
+        return { id: null, source: "unknown" };
     }
 
     // Channels from guilds the user is not in never reach the local stores.
@@ -112,7 +118,9 @@
     }
 
     function cacheChannel(info) {
-        if (!info?.id || !info.name) return;
+        // DM names depend on live recipients; caching them would let a stale
+        // entry render as a guild channel later.
+        if (!info?.id || !info.name || info.isDm) return;
         channelCache.set(info.id, {
             name: info.name,
             guildName: info.guildName || "",
@@ -120,6 +128,24 @@
             at: Date.now()
         });
         persistChannelCache();
+    }
+
+    // "DM com Fulano" for 1:1 DMs and group DMs. Recipients may be hydrated
+    // user objects or raw ids depending on the store shape.
+    function dmChannelName(channel) {
+        syncCommon();
+        const recipients = channel?.recipients;
+        const list = Array.isArray(recipients)
+            ? recipients
+            : recipients && typeof recipients === "object"
+                ? Object.values(recipients)
+                : [];
+        for (const entry of list) {
+            const user = typeof entry === "string" ? UserStore?.getUser?.(entry) : entry;
+            const name = user?.globalName || user?.username;
+            if (name) return `DM com ${name}`;
+        }
+        return "DM";
     }
 
     function channelInfo(channelId) {
@@ -140,6 +166,25 @@
                         break;
                     }
                 }
+            }
+
+            // DM (type 1), group DM (type 3) or any recipient-bearing channel.
+            // These have no guild, so guild widget/preview lookups never apply.
+            const isDm = !!channel && (
+                channel.type === 1 ||
+                channel.type === 3 ||
+                Array.isArray(channel.recipients) ||
+                !channel.guild_id
+            );
+            if (isDm) {
+                return {
+                    id: channelId,
+                    name: dmChannelName(channel),
+                    guildName: "",
+                    guildId: null,
+                    needsRemote: false,
+                    isDm: true
+                };
             }
 
             const name = channel?.name || cached?.name || "";
@@ -194,7 +239,10 @@
         if (!info || !info.needsRemote) return info;
 
         const guildId = info.guildId || preferredGuildId;
-        if (!guildId) return info;
+        // No guild anywhere: an unhydrated DM/group DM call.
+        if (!guildId) {
+            return { id: info.id, name: "DM", guildName: "", guildId: null, needsRemote: false, isDm: true };
+        }
 
         const guild = await fetchGuildData(guildId);
         const remoteChannel = guild?.channels?.find?.(c => c?.id === channelId);
@@ -214,6 +262,7 @@
 
     function formatChannel(info) {
         if (!info) return "uma call";
+        if (info.isDm) return info.name || "DM";
         return info.guildName ? `#${info.name} (${info.guildName})` : `#${info.name}`;
     }
 
@@ -227,8 +276,10 @@
         return user.globalName || user.username || "Alguém";
     }
 
-    function inviteSuffix(guildId) {
-        if (!settings.store.vanityInvite || !guildId) return "";
+    function inviteSuffix(info) {
+        if (!settings.store.vanityInvite || !info || info.isDm) return "";
+        const guildId = info.guildId;
+        if (!guildId) return "";
         try {
             const code = GuildStore.getGuild(guildId)?.vanityURLCode;
             if (code) return ` · discord.gg/${code}`;
@@ -323,8 +374,11 @@
             if (isMe && !settings.store.includeSelf) return;
 
             if (settings.store.onlyMyCall && !isMe) {
-                const myVoiceId = myVoiceChannelId();
-                if (change.to !== myVoiceId && change.from !== myVoiceId) return;
+                const myCall = resolveMyCall();
+                // No known own channel: cannot prove the event touches our
+                // call, so stay silent instead of leaking other servers.
+                if (!myCall.id) return;
+                if (change.to !== myCall.id && change.from !== myCall.id) return;
             }
 
             void notifyChange(change, state);
@@ -351,7 +405,7 @@
                 remember(state.userId, change.from, fromInfo?.guildId || preferredGuildId);
                 notify({
                     title: `🔉 ${who} saiu da call`,
-                    body: `Saiu de ${formatChannel(fromInfo)}${inviteSuffix(fromInfo?.guildId)}`,
+                    body: `Saiu de ${formatChannel(fromInfo)}${inviteSuffix(fromInfo)}`,
                     color: "#faa61a",
                     userId: state.userId,
                     channelId: change.from
@@ -364,7 +418,7 @@
                 remember(state.userId, change.to, toInfo?.guildId || preferredGuildId);
                 notify({
                     title: `↪️ ${who} mudou de call`,
-                    body: `${formatChannel(fromInfo)} → ${formatChannel(toInfo)}${inviteSuffix(toInfo?.guildId)}`,
+                    body: `${formatChannel(fromInfo)} → ${formatChannel(toInfo)}${inviteSuffix(toInfo)}`,
                     color: "#5865f2",
                     userId: state.userId,
                     channelId: change.to
@@ -377,7 +431,7 @@
             remember(state.userId, change.to, toInfo?.guildId || preferredGuildId);
             notify({
                 title: `🔊 ${who} entrou na call`,
-                body: `Entrou em ${formatChannel(toInfo)}${origin ? ` · veio de ${formatChannel(origin)}` : ""}${inviteSuffix(toInfo?.guildId)}`,
+                body: `Entrou em ${formatChannel(toInfo)}${origin ? ` · veio de ${formatChannel(origin)}` : ""}${inviteSuffix(toInfo)}`,
                 color: "#23a55a",
                 userId: state.userId,
                 channelId: change.to
@@ -409,13 +463,15 @@
         toolboxActions: {
             "VoiceTrail: diagnóstico": () => {
                 syncCommon();
+                const myCall = resolveMyCall();
                 const info = [
                     `enabled=${PluginManager.isPluginEnabled(NAME)}`,
                     `started=${!!plugin.started}`,
                     `events=${eventCount}`,
                     `last=${lastEvent}`,
                     `names=${lastResolved}`,
-                    `myCall=${myVoiceChannelId() || "none"}`,
+                    `myCall=${myCall.id || "none"}`,
+                    `myCallSource=${myCall.source}`,
                     `selStore=${typeof SelectedChannelStore?.getVoiceChannelId}`,
                     `voiceStore=${typeof VoiceStateStore?.getVoiceStateForUser}`,
                     `onlyMyCall=${settings.store.onlyMyCall}`,
