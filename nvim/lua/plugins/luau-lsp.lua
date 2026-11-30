@@ -3,9 +3,18 @@ return {
   {
     "lopi-py/luau-lsp.nvim",
     opts = {
+      platform = {
+        type = "roblox",
+      },
+      sourcemap = {
+        enabled = true,
+        autogenerate = true,
+        rojo_project_file = "default.project.json",
+        sourcemap_file = "sourcemap.json",
+      },
       plugin = {
         enabled = true,
-        port = 34872,
+        port = 3667, -- companion plugin; keep different from rojo serve (34872)
       },
     },
     config = function(_, opts)
