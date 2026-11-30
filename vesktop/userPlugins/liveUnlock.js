@@ -1,25 +1,45 @@
 (() => {
-    const { Api, Util, Webpack, Plugins, Settings } = Vencord;
+    const { Util, Webpack, Plugins, Settings } = Vencord;
     const { Logger } = Util;
 
     const logger = new Logger("LiveUnlock", "#5865f2");
-    const REGIONS = ["", "us-east", "us-west", "europe", "brazil", "singapore", "australia"];
+    const REGIONS = ["argentina", "us-east", "us-west", "europe", "brazil", "singapore", "australia"];
+
+    // Discord nao expoe um region id "argentina". O rotulo existe só na toolbox e
+    // é resolvido para us-east, o menor caminho funcional para o Sul do Brasil.
+    const REGION_IDS = {
+        argentina: "us-east",
+        europe: "europe",
+        brazil: "brazil"
+    };
 
     const cfg = (Settings.plugins.LiveUnlock ??= {});
-    if (typeof cfg.streamRegion !== "string") cfg.streamRegion = "";
-    if (cfg.streamRegion === "brazil" && cfg.regionMigratedAutomatic !== true) {
-        cfg.streamRegion = "";
-        cfg.regionMigratedAutomatic = true;
+    if (typeof cfg.blockBrazil !== "boolean") cfg.blockBrazil = true;
+    if (cfg.streamRegion !== "argentina" && cfg.regionMigratedArgentina !== true) {
+        cfg.streamRegion = "argentina";
+        cfg.regionMigratedArgentina = true;
     }
 
-    function regionLabel() {
-        return cfg.streamRegion || "automático (mesmo da call)";
+    let effectiveRegion = "us-east";
+
+    function label(region) {
+        return region || "automático (mesmo da call)";
+    }
+
+    function resolveRegion(value) {
+        if (typeof value !== "string") return "";
+        return REGION_IDS[value] ?? value.trim();
+    }
+
+    function blockRegion(id) {
+        return cfg.blockBrazil && id === "brazil" ? "us-east" : id;
     }
 
     function pickStreamRegion(fallback) {
-        return typeof cfg.streamRegion === "string" && cfg.streamRegion.length > 0
-            ? cfg.streamRegion
-            : fallback;
+        const configured = blockRegion(resolveRegion(cfg.streamRegion));
+        const chosen = configured || blockRegion(resolveRegion(fallback)) || "us-east";
+        effectiveRegion = chosen;
+        return chosen;
     }
 
     function notify(text) {
@@ -33,24 +53,33 @@
     function cycleRegion() {
         const index = REGIONS.indexOf(cfg.streamRegion);
         cfg.streamRegion = REGIONS[(index + 1) % REGIONS.length];
-        notify(`região de stream: ${regionLabel()} — recoloque a tela se já estava transmitindo`);
+        notify(`região: ${label(cfg.streamRegion)} → envia ${pickStreamRegion("brazil")} — recoloque a tela se já estava transmitindo`);
+    }
+
+    function toggleBlockBrazil() {
+        cfg.blockBrazil = !cfg.blockBrazil;
+        notify(`bloqueio Brazil: ${cfg.blockBrazil ? "ON" : "OFF"} — envia ${pickStreamRegion("brazil")}`);
     }
 
     function diagnose() {
         const patches = Vencord.WebpackPatcher.patches.filter(p => p.plugin === "LiveUnlock");
-        const text = `patches=${patches.length}/2 | região=${regionLabel()}`;
+        pickStreamRegion("brazil");
+        const text = `patches=${patches.length}/2 | região=${label(cfg.streamRegion)} | envia=${effectiveRegion} | bloqueia Brazil=${cfg.blockBrazil ? "ON" : "OFF"}`;
         logger.info(text);
         notify(text);
     }
 
     const plugin = {
         name: "LiveUnlock",
-        description: "Libera Go Live/câmera no Brasil e escolhe a região da stream.",
+        description: "Libera Go Live/câmera e mantém a stream fora da região Brazil.",
         tags: ["Voice", "Utility"],
         pickStreamRegion,
-        toolboxActions: {
-            "LiveUnlock: status": diagnose,
-            "LiveUnlock: trocar região de stream": cycleRegion
+        toolboxActions() {
+            return {
+                "LiveUnlock: status": diagnose,
+                "LiveUnlock: trocar região de stream": cycleRegion,
+                [`LiveUnlock: bloquear Brazil — ${cfg.blockBrazil ? "ON" : "OFF"}`]: toggleBlockBrazil
+            };
         }
     };
 

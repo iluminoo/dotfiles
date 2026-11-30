@@ -653,8 +653,9 @@
         },
         "LiveUnlock": {
             "enabled": true,
-            "streamRegion": "",
-            "regionMigratedAutomatic": true
+            "streamRegion": "argentina",
+            "regionMigratedArgentina": true,
+            "blockBrazil": true
         }
     },
     "uiElements": {
