@@ -28,8 +28,8 @@
     const settings = definePluginSettings({
         onlyMyCall: {
             type: 3,
-            description: "Só avisar sobre a call em que você está (desligue para monitorar todas)",
-            default: true
+            description: "Só avisar sobre a call em que você está (desligado = monitora todas as calls)",
+            default: false
         },
         notifyLeave: {
             type: 3,
@@ -74,6 +74,7 @@
     const lastNoticeAt = new Map();
     let myLastChannelId;
     let eventCount = 0;
+    let lastEvent = "none";
 
     function channelInfo(channelId) {
         if (!channelId) return null;
@@ -197,6 +198,7 @@
             // later cannot misclassify the first event as a join.
             const change = getChange(state, isMe);
             if (!change) return;
+            lastEvent = `${change.type} user=${state.userId} from=${change.from || "-"} to=${change.to || "-"}`;
             if (isMe && !settings.store.includeSelf) return;
 
             if (settings.store.onlyMyCall && !isMe) {
@@ -276,6 +278,7 @@
                     `enabled=${PluginManager.isPluginEnabled(NAME)}`,
                     `started=${!!plugin.started}`,
                     `events=${eventCount}`,
+                    `last=${lastEvent}`,
                     `myCall=${SelectedChannelStore?.getVoiceChannelId?.() || "none"}`,
                     `onlyMyCall=${settings.store.onlyMyCall}`,
                     `notifyLeave=${settings.store.notifyLeave}`,
