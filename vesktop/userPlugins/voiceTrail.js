@@ -270,35 +270,33 @@
             logger.info("watching voice state updates");
         },
 
-        toolboxActions() {
-            return {
-                "VoiceTrail: diagnóstico": () => {
-                    const info = [
-                        `enabled=${PluginManager.isPluginEnabled(NAME)}`,
-                        `started=${!!plugin.started}`,
-                        `events=${eventCount}`,
-                        `myCall=${SelectedChannelStore?.getVoiceChannelId?.() || "none"}`,
-                        `onlyMyCall=${settings.store.onlyMyCall}`,
-                        `notifyLeave=${settings.store.notifyLeave}`,
-                        `notifyMove=${settings.store.notifyMove}`,
-                        `notifyJoin=${settings.store.notifyJoin}`,
-                        `notifApi=${typeof Api.Notifications?.showNotification}`
-                    ].join(" | ");
-                    logger.info(info);
-                    Webpack.Common.showToast({ text: info });
-                },
-                "VoiceTrail: testar notificação": () => notify({
-                    title: "🔊 VoiceTrail",
-                    body: "Notificação de teste — plugin ativo.",
-                    color: "#23a55a"
-                }),
-                [`VoiceTrail: só minha call — ${settings.store.onlyMyCall ? "ON" : "OFF"}`]: () => {
-                    settings.store.onlyMyCall = !settings.store.onlyMyCall;
-                },
-                [`VoiceTrail: incluir a mim — ${settings.store.includeSelf ? "ON" : "OFF"}`]: () => {
-                    settings.store.includeSelf = !settings.store.includeSelf;
-                }
-            };
+        toolboxActions: {
+            "VoiceTrail: diagnóstico": () => {
+                const info = [
+                    `enabled=${PluginManager.isPluginEnabled(NAME)}`,
+                    `started=${!!plugin.started}`,
+                    `events=${eventCount}`,
+                    `myCall=${SelectedChannelStore?.getVoiceChannelId?.() || "none"}`,
+                    `onlyMyCall=${settings.store.onlyMyCall}`,
+                    `notifyLeave=${settings.store.notifyLeave}`,
+                    `notifyMove=${settings.store.notifyMove}`,
+                    `notifyJoin=${settings.store.notifyJoin}`,
+                    `notifApi=${typeof Api.Notifications?.showNotification}`
+                ].join(" | ");
+                logger.info(info);
+                Webpack.Common.showToast({ text: info });
+            },
+            "VoiceTrail: testar notificação": () => notify({
+                title: "🔊 VoiceTrail",
+                body: "Notificação de teste — plugin ativo.",
+                color: "#23a55a"
+            }),
+            "VoiceTrail: só minha call (toggle)": () => {
+                settings.store.onlyMyCall = !settings.store.onlyMyCall;
+            },
+            "VoiceTrail: incluir a mim (toggle)": () => {
+                settings.store.includeSelf = !settings.store.includeSelf;
+            }
         }
     };
 
