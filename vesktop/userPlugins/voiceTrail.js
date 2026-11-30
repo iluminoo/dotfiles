@@ -11,16 +11,25 @@
     const { PluginManager } = Api;
     const { definePluginSettings } = Api.Settings;
     const { Logger } = Util;
-    const {
-        AuthenticationStore,
-        ChannelRouter,
-        ChannelStore,
-        GuildMemberStore,
-        GuildStore,
-        IconUtils,
-        SelectedChannelStore,
-        UserStore
-    } = Webpack.Common;
+    // Common stores are assigned asynchronously by Vencord. Refresh the local
+    // references instead of capturing them once at user-plugin load time.
+    let AuthenticationStore, ChannelRouter, ChannelStore, GuildMemberStore,
+        GuildStore, IconUtils, SelectedChannelStore, UserStore, VoiceStateStore;
+
+    function syncCommon() {
+        ({
+            AuthenticationStore,
+            ChannelRouter,
+            ChannelStore,
+            GuildMemberStore,
+            GuildStore,
+            IconUtils,
+            SelectedChannelStore,
+            UserStore,
+            VoiceStateStore
+        } = Webpack.Common);
+    }
+    syncCommon();
 
     const NAME = "VoiceTrail";
     const logger = new Logger(NAME, "#23a55a");
@@ -75,6 +84,14 @@
     let myLastChannelId;
     let eventCount = 0;
     let lastEvent = "none";
+
+    function myVoiceChannelId() {
+        syncCommon();
+        const me = UserStore?.getCurrentUser?.();
+        const fromVoiceStore = me?.id && VoiceStateStore?.getVoiceStateForUser?.(me.id)?.channelId;
+        const fromSelected = SelectedChannelStore?.getVoiceChannelId?.();
+        return fromVoiceStore || fromSelected || null;
+    }
 
     function channelInfo(channelId) {
         if (!channelId) return null;
@@ -134,6 +151,7 @@
     }
 
     function notify({ title, body, color, userId, channelId }) {
+        syncCommon();
         const now = Date.now();
         if (userId && now - (lastNoticeAt.get(userId) || 0) < 1500) return;
         if (userId) lastNoticeAt.set(userId, now);
@@ -188,6 +206,7 @@
 
     function handleState(state) {
         try {
+            syncCommon();
             const myId = UserStore.getCurrentUser()?.id;
             const isMe = state.userId === myId;
 
@@ -202,7 +221,7 @@
             if (isMe && !settings.store.includeSelf) return;
 
             if (settings.store.onlyMyCall && !isMe) {
-                const myVoiceId = SelectedChannelStore?.getVoiceChannelId?.();
+                const myVoiceId = myVoiceChannelId();
                 if (change.to !== myVoiceId && change.from !== myVoiceId) return;
             }
 
@@ -274,12 +293,15 @@
 
         toolboxActions: {
             "VoiceTrail: diagnóstico": () => {
+                syncCommon();
                 const info = [
                     `enabled=${PluginManager.isPluginEnabled(NAME)}`,
                     `started=${!!plugin.started}`,
                     `events=${eventCount}`,
                     `last=${lastEvent}`,
-                    `myCall=${SelectedChannelStore?.getVoiceChannelId?.() || "none"}`,
+                    `myCall=${myVoiceChannelId() || "none"}`,
+                    `selStore=${typeof SelectedChannelStore?.getVoiceChannelId}`,
+                    `voiceStore=${typeof VoiceStateStore?.getVoiceStateForUser}`,
                     `onlyMyCall=${settings.store.onlyMyCall}`,
                     `notifyLeave=${settings.store.notifyLeave}`,
                     `notifyMove=${settings.store.notifyMove}`,
