@@ -3,13 +3,13 @@
     const { Logger } = Util;
 
     const logger = new Logger("LiveUnlock", "#5865f2");
-    const REGIONS = ["brazil", "us-east", "us-west", "europe", "singapore", "australia", ""];
+    const REGIONS = ["", "us-east", "us-west", "europe", "brazil", "singapore", "australia"];
 
     const cfg = (Settings.plugins.LiveUnlock ??= {});
-    if (typeof cfg.streamRegion !== "string") cfg.streamRegion = "brazil";
-    if (cfg.streamRegion === "us-east" && cfg.regionMigrated !== true) {
-        cfg.streamRegion = "brazil";
-        cfg.regionMigrated = true;
+    if (typeof cfg.streamRegion !== "string") cfg.streamRegion = "";
+    if (cfg.streamRegion === "brazil" && cfg.regionMigratedAutomatic !== true) {
+        cfg.streamRegion = "";
+        cfg.regionMigratedAutomatic = true;
     }
 
     function regionLabel() {
