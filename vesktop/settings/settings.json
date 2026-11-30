@@ -651,12 +651,6 @@
             "showIndicator": false,
             "useTray": true
         },
-        "LiveUnlock": {
-            "enabled": true,
-            "streamRegion": "argentina",
-            "regionMigratedArgentina": true,
-            "blockBrazil": true
-        },
         "VoiceTrail": {
             "enabled": true
         }

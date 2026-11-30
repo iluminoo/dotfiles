@@ -6,7 +6,7 @@
         "en"
     ],
     "discordBranch": "stable",
-    "hardwareAcceleration": false,
+    "hardwareAcceleration": true,
     "hardwareVideoAcceleration": false,
     "hardwareVideoEncoding": false,
     "nativeTitleBar": false,
