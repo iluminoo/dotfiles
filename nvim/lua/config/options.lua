@@ -118,3 +118,8 @@ opt.wrap = false -- Disable line wrap
 vim.g.lazyvim_lsp_inlay_hints = true
 -- Fix markdown indentation settings
 vim.g.markdown_recommended_style = 0
+
+-- Providers: prefer user-local installs and disable unused ones.
+vim.g.node_host_prog = vim.fn.expand("~/.local/bin/neovim-node-host")
+vim.g.ruby_host_prog = vim.fn.expand("~/.local/share/gem/ruby/3.4.0/bin/neovim-ruby-host")
+vim.g.loaded_perl_provider = 0
