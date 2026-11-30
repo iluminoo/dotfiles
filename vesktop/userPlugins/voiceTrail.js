@@ -14,7 +14,7 @@
     // Common stores are assigned asynchronously by Vencord. Refresh the local
     // references instead of capturing them once at user-plugin load time.
     let AuthenticationStore, ChannelRouter, ChannelStore, GuildMemberStore,
-        GuildStore, IconUtils, SelectedChannelStore, UserStore, VoiceStateStore;
+        GuildStore, IconUtils, RestAPI, SelectedChannelStore, UserStore, VoiceStateStore;
 
     function syncCommon() {
         ({
@@ -24,6 +24,7 @@
             GuildMemberStore,
             GuildStore,
             IconUtils,
+            RestAPI,
             SelectedChannelStore,
             UserStore,
             VoiceStateStore
@@ -94,15 +95,42 @@
         return fromVoiceStore || fromSelected || null;
     }
 
+    // Channels from guilds the user is not in never reach the local stores.
+    // Persist every name we do learn and try Discord's public guild data as a
+    // last resort, so notifications still name channels in foreign servers.
+    const CACHE_KEY = "vc-voicetrail-channel-cache";
+    let channelCache = new Map();
+    try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (raw) channelCache = new Map(JSON.parse(raw));
+    } catch {}
+
+    function persistChannelCache() {
+        try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify(Array.from(channelCache.entries()).slice(-800)));
+        } catch {}
+    }
+
+    function cacheChannel(info) {
+        if (!info?.id || !info.name) return;
+        channelCache.set(info.id, {
+            name: info.name,
+            guildName: info.guildName || "",
+            guildId: info.guildId || null,
+            at: Date.now()
+        });
+        persistChannelCache();
+    }
+
     function channelInfo(channelId) {
         if (!channelId) return null;
         syncCommon();
+        const cached = channelCache.get(channelId);
         try {
             let channel = ChannelStore?.getChannel?.(channelId);
             let guild = channel?.guild_id ? GuildStore?.getGuild?.(channel.guild_id) : null;
 
             if (!channel) {
-                // Voice channels from another guild are not always in ChannelStore.
                 const guilds = GuildStore?.getGuilds?.() || {};
                 for (const candidate of Object.values(guilds)) {
                     const found = candidate?.channels?.find?.(c => c?.id === channelId);
@@ -114,20 +142,74 @@
                 }
             }
 
-            if (!channel) {
-                return { id: channelId, name: `canal ${String(channelId).slice(-4)}`, guildName: "", guildId: null };
-            }
-
-            return {
+            const name = channel?.name || cached?.name || "";
+            const guildId = channel?.guild_id || guild?.id || cached?.guildId || null;
+            const info = {
                 id: channelId,
-                name: channel.name || "canal sem nome",
-                guildName: guild?.name || "",
-                guildId: channel.guild_id || guild?.id || null
+                name: name || "canal sem nome",
+                guildName: guild?.name || cached?.guildName || "",
+                guildId,
+                needsRemote: !name
             };
+            if (name) cacheChannel(info);
+            return info;
         } catch (error) {
             logger.warn("Failed to resolve channel", error);
-            return null;
+            return cached
+                ? { id: channelId, name: cached.name, guildName: cached.guildName || "", guildId: cached.guildId || null, needsRemote: false }
+                : null;
         }
+    }
+
+    const guildDataCache = new Map();
+    const guildInflight = new Map();
+
+    async function fetchGuildData(guildId) {
+        if (!guildId) return null;
+        if (guildDataCache.has(guildId)) return guildDataCache.get(guildId);
+        if (guildInflight.has(guildId)) return guildInflight.get(guildId);
+
+        const promise = (async () => {
+            for (const url of [`/guilds/${guildId}/widget.json`, `/guilds/${guildId}/preview`]) {
+                try {
+                    const res = await RestAPI.get({ url });
+                    const body = res?.body;
+                    if (body?.channels) {
+                        return { name: body.name || "", channels: body.channels, invite: body.instant_invite || "" };
+                    }
+                } catch {}
+            }
+            return null;
+        })();
+
+        guildInflight.set(guildId, promise);
+        const result = await promise;
+        guildInflight.delete(guildId);
+        guildDataCache.set(guildId, result);
+        return result;
+    }
+
+    async function resolveChannelInfo(channelId, preferredGuildId) {
+        const info = channelInfo(channelId);
+        if (!info || !info.needsRemote) return info;
+
+        const guildId = info.guildId || preferredGuildId;
+        if (!guildId) return info;
+
+        const guild = await fetchGuildData(guildId);
+        const remoteChannel = guild?.channels?.find?.(c => c?.id === channelId);
+        if (remoteChannel?.name) {
+            const resolved = {
+                id: channelId,
+                name: remoteChannel.name,
+                guildName: guild.name || info.guildName || "",
+                guildId,
+                needsRemote: false
+            };
+            cacheChannel(resolved);
+            return resolved;
+        }
+        return info;
     }
 
     function formatChannel(info) {
@@ -149,10 +231,13 @@
         if (!settings.store.vanityInvite || !guildId) return "";
         try {
             const code = GuildStore.getGuild(guildId)?.vanityURLCode;
-            return code ? ` · discord.gg/${code}` : "";
-        } catch {
-            return "";
-        }
+            if (code) return ` · discord.gg/${code}`;
+            const invite = guildDataCache.get(guildId)?.invite;
+            if (invite) {
+                return ` · ${String(invite).replace(/^https?:\/\/(discord\.gg|discord\.com\/invite)\//i, "discord.gg/")}`;
+            }
+        } catch {}
+        return "";
     }
 
     function remember(userId, channelId, guildId) {
@@ -242,16 +327,28 @@
                 if (change.to !== myVoiceId && change.from !== myVoiceId) return;
             }
 
-            const toInfo = channelInfo(change.to);
-            const fromInfo = channelInfo(change.from);
+            void notifyChange(change, state);
+        } catch (error) {
+            logger.error("Failed to handle voice state", error);
+        }
+    }
+
+    async function notifyChange(change, state) {
+        try {
+            syncCommon();
+            const preferredGuildId = state.guildId || VoiceStateStore?.getVoiceStateForUser?.(state.userId)?.guildId;
+            const previousGuildId = lastSeen.get(state.userId)?.guildId;
+            const toInfo = await resolveChannelInfo(change.to, preferredGuildId);
+            const fromInfo = await resolveChannelInfo(change.from, previousGuildId || preferredGuildId);
             lastResolved = `from=${formatChannel(fromInfo)} to=${formatChannel(toInfo)}`;
-            const guildId = toInfo?.guildId || fromInfo?.guildId || null;
+
+            const guildId = toInfo?.guildId || fromInfo?.guildId || preferredGuildId || null;
             const who = displayName(state.userId, guildId);
             const store = settings.store;
 
             if (change.type === "leave") {
                 if (!store.notifyLeave) return;
-                remember(state.userId, change.from, fromInfo?.guildId);
+                remember(state.userId, change.from, fromInfo?.guildId || preferredGuildId);
                 notify({
                     title: `🔉 ${who} saiu da call`,
                     body: `Saiu de ${formatChannel(fromInfo)}${inviteSuffix(fromInfo?.guildId)}`,
@@ -264,7 +361,7 @@
 
             if (change.type === "move") {
                 if (!store.notifyMove) return;
-                remember(state.userId, change.to, toInfo?.guildId);
+                remember(state.userId, change.to, toInfo?.guildId || preferredGuildId);
                 notify({
                     title: `↪️ ${who} mudou de call`,
                     body: `${formatChannel(fromInfo)} → ${formatChannel(toInfo)}${inviteSuffix(toInfo?.guildId)}`,
@@ -277,7 +374,7 @@
 
             if (!store.notifyJoin) return;
             const origin = fromInfo || (store.showOrigin ? recentOrigin(state.userId, change.to) : null);
-            remember(state.userId, change.to, toInfo?.guildId);
+            remember(state.userId, change.to, toInfo?.guildId || preferredGuildId);
             notify({
                 title: `🔊 ${who} entrou na call`,
                 body: `Entrou em ${formatChannel(toInfo)}${origin ? ` · veio de ${formatChannel(origin)}` : ""}${inviteSuffix(toInfo?.guildId)}`,
@@ -286,7 +383,7 @@
                 channelId: change.to
             });
         } catch (error) {
-            logger.error("Failed to handle voice state", error);
+            logger.error("Failed to notify voice change", error);
         }
     }
 
