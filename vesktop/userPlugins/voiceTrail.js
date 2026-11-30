@@ -1,0 +1,297 @@
+/*
+ * VoiceTrail — Vencord user plugin (Vesktop)
+ *
+ * Notifies voice channel joins, leaves and moves. Includes the source channel
+ * and guild name on moves/joins, plus a vanity invite when one exists.
+ * Events are read from the local VOICE_STATE_UPDATES flux action, so nothing
+ * is sent to Discord and no bot is involved.
+ */
+(() => {
+    const { Api, Util, Webpack, Plugins } = Vencord;
+    const { PluginManager } = Api;
+    const { definePluginSettings } = Api.Settings;
+    const { Logger } = Util;
+    const {
+        AuthenticationStore,
+        ChannelRouter,
+        ChannelStore,
+        GuildMemberStore,
+        GuildStore,
+        IconUtils,
+        SelectedChannelStore,
+        UserStore
+    } = Webpack.Common;
+
+    const NAME = "VoiceTrail";
+    const logger = new Logger(NAME, "#23a55a");
+
+    const settings = definePluginSettings({
+        onlyMyCall: {
+            type: 3,
+            description: "Só avisar sobre a call em que você está (desligue para monitorar todas)",
+            default: true
+        },
+        notifyLeave: {
+            type: 3,
+            description: "Notificar quando alguém sai da call",
+            default: true
+        },
+        notifyMove: {
+            type: 3,
+            description: "Notificar quando alguém vai para outra call",
+            default: true
+        },
+        notifyJoin: {
+            type: 3,
+            description: "Notificar quando alguém entra na call",
+            default: true
+        },
+        includeSelf: {
+            type: 3,
+            description: "Notificar suas próprias entradas, saídas e mudanças",
+            default: false
+        },
+        showOrigin: {
+            type: 3,
+            description: "Mostrar de qual call a pessoa veio ao entrar",
+            default: true
+        },
+        originWindowMinutes: {
+            type: 1,
+            description: "Janela (em minutos) para considerar uma saída recente como origem",
+            default: 10
+        },
+        vanityInvite: {
+            type: 3,
+            description: "Incluir o invite personalizado (discord.gg/...) quando o servidor tiver um",
+            default: true
+        }
+    });
+
+    // userId -> last known voice channel. Kept after leaving so a later join
+    // can report where the person came from.
+    const lastSeen = new Map();
+    const lastNoticeAt = new Map();
+    let myLastChannelId;
+
+    function channelInfo(channelId) {
+        if (!channelId) return null;
+        try {
+            const channel = ChannelStore.getChannel(channelId);
+            if (!channel) {
+                return { id: channelId, name: "canal desconhecido", guildName: "", guildId: null };
+            }
+            const guild = channel.guild_id ? GuildStore.getGuild(channel.guild_id) : null;
+            return {
+                id: channelId,
+                name: channel.name || "canal sem nome",
+                guildName: guild?.name || "",
+                guildId: channel.guild_id || null
+            };
+        } catch (error) {
+            logger.warn("Failed to resolve channel", error);
+            return null;
+        }
+    }
+
+    function formatChannel(info) {
+        if (!info) return "uma call";
+        return info.guildName ? `#${info.name} (${info.guildName})` : `#${info.name}`;
+    }
+
+    function displayName(userId, guildId) {
+        const user = UserStore.getUser(userId);
+        if (!user) return "Alguém";
+        try {
+            const nick = guildId ? GuildMemberStore.getNick(guildId, userId) : null;
+            if (nick) return nick;
+        } catch {}
+        return user.globalName || user.username || "Alguém";
+    }
+
+    function inviteSuffix(guildId) {
+        if (!settings.store.vanityInvite || !guildId) return "";
+        try {
+            const code = GuildStore.getGuild(guildId)?.vanityURLCode;
+            return code ? ` · discord.gg/${code}` : "";
+        } catch {
+            return "";
+        }
+    }
+
+    function remember(userId, channelId, guildId) {
+        lastSeen.set(userId, { channelId, guildId, at: Date.now() });
+    }
+
+    function recentOrigin(userId, currentChannelId) {
+        const entry = lastSeen.get(userId);
+        if (!entry || entry.channelId === currentChannelId) return null;
+        const windowMs = Math.max(0, Number(settings.store.originWindowMinutes) || 0) * 60000;
+        if (Date.now() - entry.at > windowMs) return null;
+        return channelInfo(entry.channelId);
+    }
+
+    function notify({ title, body, color, userId, channelId }) {
+        const now = Date.now();
+        if (userId && now - (lastNoticeAt.get(userId) || 0) < 1500) return;
+        if (userId) lastNoticeAt.set(userId, now);
+
+        let icon;
+        try {
+            const user = userId && UserStore.getUser(userId);
+            if (user) icon = IconUtils.getUserAvatarURL(user, true);
+        } catch {}
+
+        const data = {
+            title,
+            body,
+            color,
+            icon,
+            onClick: channelId
+                ? () => {
+                    try {
+                        ChannelRouter.transitionToChannel(channelId);
+                    } catch {}
+                }
+                : undefined
+        };
+
+        try {
+            if (typeof Api.Notifications?.showNotification === "function") {
+                Api.Notifications.showNotification(data).catch(error =>
+                    logger.warn("Failed to show notification", error)
+                );
+            } else {
+                Webpack.Common.showToast({ text: `${title} — ${body}` });
+            }
+        } catch (error) {
+            logger.warn("Failed to show notification", error);
+        }
+    }
+
+    // Discord reports channelId === oldChannelId for the local user when moving,
+    // so the previous channel has to be tracked manually (same workaround VcNarrator uses).
+    function getChange(state, isMe) {
+        let { channelId, oldChannelId } = state;
+        if (isMe && channelId !== myLastChannelId) {
+            oldChannelId = myLastChannelId;
+            myLastChannelId = channelId;
+        }
+        if (channelId !== oldChannelId) {
+            if (channelId) return { type: oldChannelId ? "move" : "join", to: channelId, from: oldChannelId };
+            if (oldChannelId) return { type: "leave", to: null, from: oldChannelId };
+        }
+        return null;
+    }
+
+    function handleState(state) {
+        try {
+            const myId = UserStore.getCurrentUser()?.id;
+            const isMe = state.userId === myId;
+            if (isMe && !settings.store.includeSelf) return;
+
+            const sessionId = AuthenticationStore?.getSessionId?.();
+            if (isMe && sessionId && state.sessionId && state.sessionId !== sessionId) return;
+
+            const change = getChange(state, isMe);
+            if (!change) return;
+
+            if (settings.store.onlyMyCall && !isMe) {
+                const myVoiceId = SelectedChannelStore?.getVoiceChannelId?.();
+                if (change.to !== myVoiceId && change.from !== myVoiceId) return;
+            }
+
+            const toInfo = channelInfo(change.to);
+            const fromInfo = channelInfo(change.from);
+            const guildId = toInfo?.guildId || fromInfo?.guildId || null;
+            const who = displayName(state.userId, guildId);
+            const store = settings.store;
+
+            if (change.type === "leave") {
+                if (!store.notifyLeave) return;
+                remember(state.userId, change.from, fromInfo?.guildId);
+                notify({
+                    title: `🔉 ${who} saiu da call`,
+                    body: `Saiu de ${formatChannel(fromInfo)}${inviteSuffix(fromInfo?.guildId)}`,
+                    color: "#faa61a",
+                    userId: state.userId,
+                    channelId: change.from
+                });
+                return;
+            }
+
+            if (change.type === "move") {
+                if (!store.notifyMove) return;
+                remember(state.userId, change.to, toInfo?.guildId);
+                notify({
+                    title: `↪️ ${who} mudou de call`,
+                    body: `${formatChannel(fromInfo)} → ${formatChannel(toInfo)}${inviteSuffix(toInfo?.guildId)}`,
+                    color: "#5865f2",
+                    userId: state.userId,
+                    channelId: change.to
+                });
+                return;
+            }
+
+            if (!store.notifyJoin) return;
+            const origin = fromInfo || (store.showOrigin ? recentOrigin(state.userId, change.to) : null);
+            remember(state.userId, change.to, toInfo?.guildId);
+            notify({
+                title: `🔊 ${who} entrou na call`,
+                body: `Entrou em ${formatChannel(toInfo)}${origin ? ` · veio de ${formatChannel(origin)}` : ""}${inviteSuffix(toInfo?.guildId)}`,
+                color: "#23a55a",
+                userId: state.userId,
+                channelId: change.to
+            });
+        } catch (error) {
+            logger.error("Failed to handle voice state", error);
+        }
+    }
+
+    const plugin = {
+        name: NAME,
+        description: "Notifica quem entrou, saiu ou mudou de call, mostrando de onde veio e para onde foi.",
+        tags: ["Voice", "Utility"],
+        settings,
+
+        flux: {
+            VOICE_STATE_UPDATES(data) {
+                const states = data?.voiceStates;
+                if (!Array.isArray(states)) return;
+                for (const state of states) handleState(state);
+            }
+        },
+
+        start() {
+            logger.info("watching voice state updates");
+        },
+
+        toolboxActions() {
+            return {
+                "VoiceTrail: testar notificação": () => notify({
+                    title: "🔊 VoiceTrail",
+                    body: "Notificação de teste — plugin ativo.",
+                    color: "#23a55a"
+                }),
+                [`VoiceTrail: só minha call — ${settings.store.onlyMyCall ? "ON" : "OFF"}`]: () => {
+                    settings.store.onlyMyCall = !settings.store.onlyMyCall;
+                },
+                [`VoiceTrail: incluir a mim — ${settings.store.includeSelf ? "ON" : "OFF"}`]: () => {
+                    settings.store.includeSelf = !settings.store.includeSelf;
+                }
+            };
+        }
+    };
+
+    Plugins.plugins[NAME] = plugin;
+
+    Webpack.onceReady.then(() => {
+        try {
+            if (PluginManager.isPluginEnabled(NAME) && !plugin.started) {
+                PluginManager.startPlugin(plugin);
+            }
+        } catch (error) {
+            logger.warn("Failed to start plugin", error);
+        }
+    }).catch(error => logger.error("Webpack never became ready", error));
+})();
