@@ -7,7 +7,7 @@
  * is sent to Discord and no bot is involved.
  */
 (() => {
-    const { Api, Util, Webpack, Plugins } = Vencord;
+    const { Api, Settings, Util, Webpack, Plugins } = Vencord;
     const { PluginManager } = Api;
     const { definePluginSettings } = Api.Settings;
     const { Logger } = Util;
@@ -73,6 +73,7 @@
     const lastSeen = new Map();
     const lastNoticeAt = new Map();
     let myLastChannelId;
+    let eventCount = 0;
 
     function channelInfo(channelId) {
         if (!channelId) return null;
@@ -260,6 +261,7 @@
             VOICE_STATE_UPDATES(data) {
                 const states = data?.voiceStates;
                 if (!Array.isArray(states)) return;
+                eventCount += states.length;
                 for (const state of states) handleState(state);
             }
         },
@@ -270,6 +272,21 @@
 
         toolboxActions() {
             return {
+                "VoiceTrail: diagnóstico": () => {
+                    const info = [
+                        `enabled=${PluginManager.isPluginEnabled(NAME)}`,
+                        `started=${!!plugin.started}`,
+                        `events=${eventCount}`,
+                        `myCall=${SelectedChannelStore?.getVoiceChannelId?.() || "none"}`,
+                        `onlyMyCall=${settings.store.onlyMyCall}`,
+                        `notifyLeave=${settings.store.notifyLeave}`,
+                        `notifyMove=${settings.store.notifyMove}`,
+                        `notifyJoin=${settings.store.notifyJoin}`,
+                        `notifApi=${typeof Api.Notifications?.showNotification}`
+                    ].join(" | ");
+                    logger.info(info);
+                    Webpack.Common.showToast({ text: info });
+                },
                 "VoiceTrail: testar notificação": () => notify({
                     title: "🔊 VoiceTrail",
                     body: "Notificação de teste — plugin ativo.",
@@ -287,11 +304,24 @@
 
     Plugins.plugins[NAME] = plugin;
 
+    // User plugins are loaded after Vencord's settings init pass, so bind the
+    // settings object and seed defaults manually. Without this, settings.store
+    // is empty and every notification toggle reads as undefined.
+    settings.pluginName = NAME;
+    const cfg = (Settings.plugins[NAME] ??= {});
+    for (const [key, def] of Object.entries(settings.def)) {
+        if (cfg[key] === undefined && "default" in def) cfg[key] = def.default;
+    }
+
     Webpack.onceReady.then(() => {
         try {
             if (PluginManager.isPluginEnabled(NAME) && !plugin.started) {
                 PluginManager.startPlugin(plugin);
             }
+            // startPlugin only subscribes flux when the global subscription
+            // pass already ran. Force it here; duplicate calls are ignored.
+            const dispatcher = Webpack.Common.FluxDispatcher;
+            if (dispatcher) PluginManager.subscribePluginFluxEvents?.(plugin, dispatcher);
         } catch (error) {
             logger.warn("Failed to start plugin", error);
         }
