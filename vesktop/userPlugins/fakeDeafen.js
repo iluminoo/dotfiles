@@ -484,7 +484,7 @@
         renderTray();
     }, 500);
 
-    Webpack.onceReady().then(() => {
+    Webpack.onceReady.then(() => {
         if (PluginManager.isPluginEnabled(plugin.name) && !plugin.started) {
             PluginManager.startPlugin(plugin);
         }
