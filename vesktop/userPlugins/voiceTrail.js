@@ -84,6 +84,7 @@
     let myLastChannelId;
     let eventCount = 0;
     let lastEvent = "none";
+    let lastResolved = "none";
 
     function myVoiceChannelId() {
         syncCommon();
@@ -95,17 +96,33 @@
 
     function channelInfo(channelId) {
         if (!channelId) return null;
+        syncCommon();
         try {
-            const channel = ChannelStore.getChannel(channelId);
+            let channel = ChannelStore?.getChannel?.(channelId);
+            let guild = channel?.guild_id ? GuildStore?.getGuild?.(channel.guild_id) : null;
+
             if (!channel) {
-                return { id: channelId, name: "canal desconhecido", guildName: "", guildId: null };
+                // Voice channels from another guild are not always in ChannelStore.
+                const guilds = GuildStore?.getGuilds?.() || {};
+                for (const candidate of Object.values(guilds)) {
+                    const found = candidate?.channels?.find?.(c => c?.id === channelId);
+                    if (found) {
+                        channel = found;
+                        guild = candidate;
+                        break;
+                    }
+                }
             }
-            const guild = channel.guild_id ? GuildStore.getGuild(channel.guild_id) : null;
+
+            if (!channel) {
+                return { id: channelId, name: `canal ${String(channelId).slice(-4)}`, guildName: "", guildId: null };
+            }
+
             return {
                 id: channelId,
                 name: channel.name || "canal sem nome",
                 guildName: guild?.name || "",
-                guildId: channel.guild_id || null
+                guildId: channel.guild_id || guild?.id || null
             };
         } catch (error) {
             logger.warn("Failed to resolve channel", error);
@@ -227,6 +244,7 @@
 
             const toInfo = channelInfo(change.to);
             const fromInfo = channelInfo(change.from);
+            lastResolved = `from=${formatChannel(fromInfo)} to=${formatChannel(toInfo)}`;
             const guildId = toInfo?.guildId || fromInfo?.guildId || null;
             const who = displayName(state.userId, guildId);
             const store = settings.store;
@@ -299,6 +317,7 @@
                     `started=${!!plugin.started}`,
                     `events=${eventCount}`,
                     `last=${lastEvent}`,
+                    `names=${lastResolved}`,
                     `myCall=${myVoiceChannelId() || "none"}`,
                     `selStore=${typeof SelectedChannelStore?.getVoiceChannelId}`,
                     `voiceStore=${typeof VoiceStateStore?.getVoiceStateForUser}`,
