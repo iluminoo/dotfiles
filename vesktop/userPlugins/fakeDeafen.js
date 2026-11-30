@@ -37,71 +37,9 @@
     let originalSend = null;
     let wrappedSocket = null;
     let patchedStore = null;
-    const patchedVoiceStores = new Set();
-    const fakeStateCache = new WeakMap();
-
-    function fakeVoiceState(state, userId) {
-        if (!state || typeof state.set !== "function") return state;
-        const meId = UserStore.getCurrentUser()?.id;
-        if (!meId || userId !== meId) return state;
-        const { fakeMute, fakeDeaf } = settings.store;
-        if (!fakeMute && !fakeDeaf) return state;
-
-        let cached = fakeStateCache.get(state);
-        if (cached && cached.fakeMute === fakeMute && cached.fakeDeaf === fakeDeaf) {
-            return cached.state;
-        }
-
-        let next = state;
-        if (fakeMute) next = next.set("selfMute", true);
-        if (fakeDeaf) next = next.set("selfDeaf", true);
-        fakeStateCache.set(state, { fakeMute, fakeDeaf, state: next });
-        return next;
-    }
-
-    function wrapVoiceGetter(store, name, userIdIndex) {
-        const original = store[name];
-        if (typeof original !== "function") return;
-        store[name] = function (...args) {
-            return fakeVoiceState(original.apply(this, args), args[userIdIndex]);
-        };
-    }
-
-    function wrapVoiceList(store, name) {
-        const original = store[name];
-        if (typeof original !== "function") return;
-        store[name] = function (...args) {
-            const records = original.apply(this, args);
-            const meId = UserStore.getCurrentUser()?.id;
-            if (!records || typeof records !== "object" || !meId || !records[meId]) return records;
-            const patched = fakeVoiceState(records[meId], meId);
-            if (patched === records[meId]) return records;
-            return { ...records, [meId]: patched };
-        };
-    }
-
-    function patchVoiceStateStore() {
-        const candidates = [
-            Webpack.Common?.VoiceStateStore,
-            Webpack.findByProps("getVoiceStateForUser")
-        ].filter(Boolean);
-        for (const store of candidates) {
-            if (patchedVoiceStores.has(store) || store.__fakeDeafenVoice) continue;
-            wrapVoiceGetter(store, "getVoiceStateForUser", 0);
-            wrapVoiceGetter(store, "getVoiceState", 1);
-            wrapVoiceGetter(store, "getVoiceStateForChannel", 1);
-            wrapVoiceGetter(store, "getDiscoverableVoiceState", 1);
-            wrapVoiceGetter(store, "getDiscoverableVoiceStateForUser", 0);
-            wrapVoiceGetter(store, "getVoiceStateForSession", 0);
-            wrapVoiceList(store, "getVoiceStates");
-            wrapVoiceList(store, "getVoiceStatesForChannel");
-            store.__fakeDeafenVoice = true;
-            patchedVoiceStores.add(store);
-            logger.info("VoiceStateStore patched (ícone da call reflete o estado visual)");
-        }
-    }
 
     function patchMediaEngineStore() {
+        if (patchedStore) return;
         try {
             const candidates = [
                 Webpack.Common?.MediaEngineStore,
@@ -122,12 +60,11 @@
                 };
                 store.__fakeDeafen = true;
                 if (!patchedStore) patchedStore = store;
-                logger.info("MediaEngineStore patched");
+                logger.info("MediaEngineStore patched (ícones da call refletem o estado visual)");
             }
         } catch (error) {
             logger.error("Failed to patch MediaEngineStore", error);
         }
-        patchVoiceStateStore();
     }
 
     function getSocket() {
@@ -180,8 +117,8 @@
         socket.send(4, {
             guild_id: channel?.guild_id ?? null,
             channel_id: channelId,
-            self_mute: !!settings.store.fakeMute || !!MediaEngineStore?.isMute?.(),
-            self_deaf: !!settings.store.fakeDeaf || !!MediaEngineStore?.isDeaf?.(),
+            self_mute: !!MediaEngineStore?.isMute?.(),
+            self_deaf: !!MediaEngineStore?.isDeaf?.(),
             self_video: selfVideo,
             flags: 0
         });
@@ -202,12 +139,10 @@
     }
 
     function emitStoreChange() {
-        for (const store of [patchedStore, ...patchedVoiceStores]) {
-            try {
-                store?.emitChange?.();
-            } catch (error) {
-                logger.warn("Falha ao emitir mudança no store", error);
-            }
+        try {
+            patchedStore?.emitChange?.();
+        } catch (error) {
+            logger.warn("Falha ao emitir mudança no store", error);
         }
     }
 
