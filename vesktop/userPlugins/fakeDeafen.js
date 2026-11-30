@@ -26,30 +26,42 @@
             type: 3,
             description: "Mostrar o indicador flutuante do estado",
             default: true
+        },
+        useTray: {
+            type: 3,
+            description: "Mostrar o tray ao lado da Inbox",
+            default: true
         }
     });
 
     let originalSend = null;
     let wrappedSocket = null;
     let patchedStore = null;
-    let originalIsMute = null;
-    let originalIsDeaf = null;
 
     function patchMediaEngineStore() {
         if (patchedStore) return;
         try {
-            const store = Webpack.findByProps("isMute", "isDeaf");
-            if (!store || store.__fakeDeafen) return;
-            originalIsMute = store.isMute;
-            originalIsDeaf = store.isDeaf;
-            store.isMute = function () {
-                return settings.store.fakeMute || originalIsMute.call(this);
-            };
-            store.isDeaf = function () {
-                return settings.store.fakeDeaf || originalIsDeaf.call(this);
-            };
-            store.__fakeDeafen = true;
-            patchedStore = store;
+            const candidates = [
+                Webpack.Common?.MediaEngineStore,
+                Webpack.findByProps("isMute", "isDeaf")
+            ].filter(Boolean);
+            const seen = new Set();
+            for (const store of candidates) {
+                if (seen.has(store) || store.__fakeDeafen) continue;
+                if (typeof store.isMute !== "function" || typeof store.isDeaf !== "function") continue;
+                seen.add(store);
+                const originalMute = store.isMute;
+                const originalDeaf = store.isDeaf;
+                store.isMute = function () {
+                    return settings.store.fakeMute || originalMute.call(this);
+                };
+                store.isDeaf = function () {
+                    return settings.store.fakeDeaf || originalDeaf.call(this);
+                };
+                store.__fakeDeafen = true;
+                if (!patchedStore) patchedStore = store;
+                logger.info("MediaEngineStore patched (ícones da call refletem o estado visual)");
+            }
         } catch (error) {
             logger.error("Failed to patch MediaEngineStore", error);
         }
@@ -215,6 +227,156 @@
         notify(`Indicador ${settings.store.showIndicator ? "visível" : "escondido"}`);
     }
 
+    let trayButton = null;
+    let trayPopup = null;
+    let trayOpen = false;
+
+    function trayIcon() {
+        const muted = !!settings.store.fakeMute;
+        const deaf = !!settings.store.fakeDeaf;
+        if (muted && deaf) return "🎤🎧";
+        if (deaf) return "🎧";
+        if (muted) return "🎤";
+        return "✅";
+    }
+
+    function findInboxButton() {
+        const selectors = [
+            '[aria-label="Inbox"]',
+            '[aria-label*="Inbox"]',
+            '[data-tooltip*="Inbox"]',
+            'button[aria-label*="inbox" i]'
+        ];
+        for (const selector of selectors) {
+            try {
+                const el = document.querySelector(selector);
+                if (el) return el;
+            } catch {}
+        }
+        return null;
+    }
+
+    function makeTrayRow(label, state, onClick) {
+        const row = document.createElement("button");
+        Object.assign(row.style, {
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            width: "100%",
+            padding: "8px 10px",
+            margin: "2px 0",
+            border: "none",
+            borderRadius: "4px",
+            background: state ? "#404249" : "transparent",
+            color: "#f2f3f5",
+            font: "13px sans-serif",
+            textAlign: "left",
+            cursor: "pointer"
+        });
+        const text = document.createElement("span");
+        text.textContent = label;
+        const status = document.createElement("span");
+        status.textContent = state ? "● ON" : "○ OFF";
+        status.style.color = state ? "#23a559" : "#949ba4";
+        row.append(text, status);
+        row.addEventListener("click", event => {
+            event.stopPropagation();
+            onClick();
+            renderTray();
+        });
+        return row;
+    }
+
+    function renderTray() {
+        try {
+            if (!settings.store.useTray) {
+                trayButton?.remove();
+                trayPopup?.remove();
+                trayButton = null;
+                trayPopup = null;
+                return;
+            }
+
+            const inbox = findInboxButton();
+            if (!inbox || !inbox.parentElement) return;
+
+            if (!trayButton || !trayButton.isConnected) {
+                trayButton = document.createElement("button");
+                Object.assign(trayButton.style, {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "32px",
+                    height: "32px",
+                    margin: "0 4px",
+                    border: "none",
+                    borderRadius: "8px",
+                    background: "transparent",
+                    color: "#fff",
+                    fontSize: "15px",
+                    cursor: "pointer"
+                });
+                trayButton.title = "FakeDeafen — clique para ver o estado";
+                trayButton.addEventListener("click", event => {
+                    event.stopPropagation();
+                    trayOpen = !trayOpen;
+                    renderTray();
+                });
+                inbox.parentElement.insertBefore(trayButton, inbox);
+            }
+            trayButton.textContent = trayIcon();
+
+            if (!trayOpen) {
+                trayPopup?.remove();
+                trayPopup = null;
+                return;
+            }
+
+            if (!trayPopup || !trayPopup.isConnected) {
+                trayPopup = document.createElement("div");
+                document.body.appendChild(trayPopup);
+            }
+            const rect = trayButton.getBoundingClientRect();
+            Object.assign(trayPopup.style, {
+                position: "fixed",
+                top: `${rect.bottom + 6}px`,
+                left: `${Math.max(8, rect.left - 60)}px`,
+                zIndex: "2147483647",
+                width: "230px",
+                padding: "8px",
+                borderRadius: "8px",
+                background: "#313338",
+                border: "1px solid #1e1f22",
+                boxShadow: "0 8px 24px rgba(0,0,0,.6)",
+                font: "13px sans-serif"
+            });
+            const title = document.createElement("div");
+            title.textContent = `FakeDeafen: ${indicatorLabel()}`;
+            Object.assign(title.style, {
+                padding: "4px 10px 8px",
+                color: "#b5bac1",
+                fontWeight: "600",
+                borderBottom: "1px solid #3f4147",
+                marginBottom: "4px"
+            });
+            trayPopup.replaceChildren(
+                title,
+                makeTrayRow("🎤 Mute (visual)", !!settings.store.fakeMute, toggleFakeMuteSafe),
+                makeTrayRow("🎧 Deaf (visual)", !!settings.store.fakeDeaf, toggleFakeDeafSafe),
+                makeTrayRow("👁 Indicador", !!settings.store.showIndicator, toggleIndicator)
+            );
+        } catch (error) {
+            logger.warn("Falha no tray", error);
+        }
+    }
+
+    function toggleTray() {
+        settings.store.useTray = !settings.store.useTray;
+        trayOpen = false;
+        renderTray();
+        notify(`Tray ${settings.store.useTray ? "visível" : "escondido"}`);
+    }
+
     function toggleFakeMute() {
         installInterceptor();
         patchMediaEngineStore();
@@ -242,12 +404,7 @@
         description: "Aparece como mutado/ensurdecido para os outros, mas continua falando/ouvindo.",
         tags: ["Voice", "Utility"],
         settings,
-        toolboxActions: {
-            "FakeDeafen: Toggle mute": toggleFakeMute,
-            "FakeDeafen: Toggle deaf": toggleFakeDeaf,
-            "FakeDeafen: Re-broadcast": refreshVoiceState,
-            "FakeDeafen: Mostrar/esconder indicador": toggleIndicator
-        },
+        toolboxActions: {},
         start() {
             installInterceptor();
             patchMediaEngineStore();
@@ -264,6 +421,7 @@
     if (typeof pluginSettings.fakeMute !== "boolean") pluginSettings.fakeMute = false;
     if (typeof pluginSettings.fakeDeaf !== "boolean") pluginSettings.fakeDeaf = false;
     if (typeof pluginSettings.showIndicator !== "boolean") pluginSettings.showIndicator = true;
+    if (typeof pluginSettings.useTray !== "boolean") pluginSettings.useTray = true;
     settings.pluginName = plugin.name;
 
     Plugins.plugins[plugin.name] = plugin;
@@ -273,6 +431,8 @@
         const plain = Settings.plugins[plugin.name];
         if (plain && plain[key] !== value) plain[key] = value;
         renderIndicator();
+        renderTray();
+        refreshToolbox();
     }
 
     function toggleFakeMuteSafe() {
@@ -303,12 +463,26 @@
         }
     }
 
-    plugin.toolboxActions["FakeDeafen: Toggle mute"] = toggleFakeMuteSafe;
-    plugin.toolboxActions["FakeDeafen: Toggle deaf"] = toggleFakeDeafSafe;
+    function refreshToolbox() {
+        plugin.toolboxActions = {
+            [`📊 Estado: ${indicatorIcon()} ${indicatorLabel()}`]: () => {},
+            [`🎤 Toggle mute — ${settings.store.fakeMute ? "ON" : "OFF"}`]: toggleFakeMuteSafe,
+            [`🎧 Toggle deaf — ${settings.store.fakeDeaf ? "ON" : "OFF"}`]: toggleFakeDeafSafe,
+            "🔁 Re-broadcast (reanunciar estado)": refreshVoiceState,
+            [`👁 Indicador — ${settings.store.showIndicator ? "visível" : "escondido"}`]: toggleIndicator,
+            [`🗂 Tray ao lado da Inbox — ${settings.store.useTray ? "ON" : "OFF"}`]: toggleTray
+        };
+    }
 
-    // Indicador independente do clique: aparece no load e acompanha o estado sozinho.
+    refreshToolbox();
+
+    // Indicador/tray independentes do clique: aparecem no load e acompanham o estado sozinhos.
     renderIndicator();
-    setInterval(renderIndicator, 500);
+    renderTray();
+    setInterval(() => {
+        renderIndicator();
+        renderTray();
+    }, 500);
 
     Webpack.onceReady().then(() => {
         if (PluginManager.isPluginEnabled(plugin.name) && !plugin.started) {
