@@ -1,9 +1,12 @@
 {
+    "vencordDir": "/home/ilumino/.local/share/vencord-custom/dist",
     "firstLaunch": false,
     "windowBounds": {
         "x": 0,
         "y": 0,
-        "width": 1896,
-        "height": 1026
-    }
+        "width": 1920,
+        "height": 1080
+    },
+    "maximized": true,
+    "minimized": false
 }

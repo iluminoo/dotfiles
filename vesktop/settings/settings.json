@@ -653,6 +653,9 @@
         },
         "VoiceTrail": {
             "enabled": true
+        },
+        "GoLiveBypass": {
+            "enabled": true
         }
     },
     "uiElements": {
