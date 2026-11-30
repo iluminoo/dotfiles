@@ -656,6 +656,9 @@
             "streamRegion": "argentina",
             "regionMigratedArgentina": true,
             "blockBrazil": true
+        },
+        "VoiceTrail": {
+            "enabled": true
         }
     },
     "uiElements": {
@@ -672,7 +675,7 @@
         "authenticated": false,
         "url": "https://api.vencord.dev/",
         "settingsSync": false,
-        "settingsSyncVersion": 1795997857914
+        "settingsSyncVersion": 1795999558839
     },
     "windowsMaterial": "none",
     "nativeTitleBar": false,
