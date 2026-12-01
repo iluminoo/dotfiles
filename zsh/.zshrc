@@ -53,3 +53,24 @@ obsync() {
     cd "$atualLoc"
     printf "\n${MAUVE}Synced ✔${NC}\n"
 }
+
+#THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
+export SDKMAN_DIR="$HOME/.sdkman"
+[[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
+
+# pnpm
+export PNPM_HOME="/home/ilumino/.local/share/pnpm"
+case ":$PATH:" in
+  *":$PNPM_HOME:"*) ;;
+  *) export PATH="$PNPM_HOME:$PATH" ;;
+esac
+# pnpm end
+export PATH="$HOME/bin:$PATH"
+export PATH="$HOME/bin:$PATH"
+
+# kimi-code
+export PATH="/home/ilumino/.kimi-code/bin:$PATH"
+
+# Ghidra (REA)
+export GHIDRA_INSTALL_DIR="/home/ilumino/.local/opt/ghidra-12.1"
+export PATH="$GHIDRA_INSTALL_DIR:$PATH"
